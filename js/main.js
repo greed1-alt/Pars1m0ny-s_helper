@@ -42,6 +42,9 @@ if ('serviceWorker' in navigator) {
     if (swReg && Date.now() - swChecked > 60000) { swChecked = Date.now(); swReg.update().catch(() => {}); }
   });
 }
+// Открыли по адресу страницы (#/profile, #/calendar/week…) — сразу она (js/sections.js); после обновления версии — то, что запомнили выше
+const rtStart = swJustUpd ? null : routeRead(location.hash);
+if (routeOk(rtStart)) routeSet(rtStart);
 render();
 betaStart();    // закрытая бета: посторонним — экран входа (js/cloud.js)
 if (swJustUpd) appVerLoad().then(v => toast('Приложение обновлено' + (v ? ' — версия ' + v : '')));
@@ -52,4 +55,6 @@ if (!betaSt) {   // на закрытой бете без доступа окн�
   checkShareHash();
   frHash();   // открыли ссылку-приглашение в друзья
   checkDayHash();   // открыли по нажатию на напоминание — показать этот день
+  if (routeOk(rtStart)) routeAfter(rtStart);   // страница по нику, данные друзей, магазина, админки
 }
+routeSync();   // ссылку по старым правилам разобрали и стёрли — в адресе снова текущая страница

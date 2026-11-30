@@ -234,7 +234,7 @@ function applyIncoming() {
 }
 function checkShareHash() {
   const code = shareCode(location.hash); if (!code) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  hashClear();
   openShareCode(code);
 }
 addEventListener('hashchange', checkShareHash);

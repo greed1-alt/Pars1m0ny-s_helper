@@ -317,6 +317,7 @@ function render(dir) {
   closeQuick();
   const root = document.documentElement, cal = sec === 'cal', S2 = SEC[sec];
   if (cal && view === 'week' && innerWidth < 900) view = 'day';   // на телефоне неделя — полоской дней над «Днём»
+  routeSync();   // js/sections.js: адрес страницы — в строку браузера (#/calendar/day, #/profile…)
   applyLook();   // js/look.js; открытая подсказка «?» переживает перерисовку — она переходит к новому значку (js/help.js)
   document.body.dataset.sec = sec;
   document.body.dataset.nonav = S2.noNav ? '1' : '';    // «Главная», «Профиль», «Настройки»: без стрелок периода
@@ -443,9 +444,10 @@ let shHist = false, shBack = false, shPend = false;
 function shHistOpen() { if (shHist) return; shHist = true; if (shBack) { shPend = true; return; } try { history.pushState({ psh: 1 }, ''); } catch (e) {} }
 function shHistClose(fromBack) { if (!shHist) return; shHist = false; if (shPend) { shPend = false; return; } if (!fromBack) { shBack = true; try { history.back(); } catch (e) { shBack = false; } } }
 addEventListener('popstate', () => {
-  if (shBack) { shBack = false; if (navPend) navGuard(); if (shPend) { shPend = false; try { history.pushState({ psh: 1 }, ''); } catch (e) {} } return; }   // дошёл — шаг ждущего окна
-  if (shHist && sheetOpen()) { shHist = false; if (shUnsaved()) { shHistOpen(); return shAsk(); } return closeSheet(true); }   // вписано — окно остаётся, шаг в истории возвращаем
-  if (!location.hash) navPop();   // окна нет — «Назад» (Android) возвращает на прошлую страницу (sections.js); ссылки с # разбирают свои обработчики
+  if (shBack) { shBack = false; if (navPend) navGuard(); if (shPend) { shPend = false; try { history.pushState({ psh: 1 }, ''); } catch (e) {} } routeSync(); return; }   // дошёл — шаг ждущего окна; адрес — текущей страницы (пока окно закрывалось, она могла смениться)
+  if (shHist && sheetOpen()) { shHist = false; if (shUnsaved()) { shHistOpen(); return shAsk(); } closeSheet(true); return routeSync(); }   // вписано — окно остаётся, шаг в истории возвращаем
+  if (routeIs(location.hash) && !history.state) return routeGo(location.hash);   // новый шаг с адресом #/… — вписали руками или нажали ссылку (sections.js)
+  if (!location.hash || routeIs(location.hash)) navPop();   // окна нет — «Назад» (Android) возвращает на прошлую страницу (sections.js); ссылки с # разбирают свои обработчики
 });
 // Страница под окном не листается (22 ноября 2026) — как в библиотеках «body scroll lock»: касание затемнения гасится, касание в окне —
 // только если там нечего листать (поля, карта, ряды вбок и прокручиваемые блоки — свободны). Раньше — touch-action:none у #ov

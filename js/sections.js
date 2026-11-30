@@ -85,6 +85,88 @@ function navGuard() {
 }
 const navPop = () => { navHist = false; navBack(true); };
 
+// ---- Свой адрес у каждой страницы (30 ноября 2026; выбор пользователя «Приложение — свой адрес»): app.parsimony.ru/#/profile, #/calendar/week,
+// #/goals, #/settings/look, #/u/ник… Обновили страницу — та же страница; ссылку можно отправить; вписали адрес — открылась та страница.
+// Адрес меняется без новых шагов в истории (replaceState): «Назад» работает как раньше — navGuard / navPop. Свои записи в истории помечены
+// (state не пустой), шаг «Назад» на них — navPop; новый шаг с пустым state и адресом #/… — адрес вписали руками или нажали ссылку (routeGo).
+// Ссылки по старым правилам (#share=, #friend=, #u=, #d=, #s=, #m=, #ai) по-прежнему разбирают свои обработчики и стирают их (hashClear)
+const routeIs = h => typeof h === 'string' && h.indexOf('#/') === 0;
+const routeOwn = h => /^#(share|friend|u|d|s|m)=|^#ai$/.test(h || '');
+const hashClear = () => { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {} };
+const ROUTE_SEC = { home: 'home', calendar: 'cal', tasks: 'tasks', goals: 'tasks', habits: 'habits', finance: 'fin', timer: 'timer', profile: 'profile', settings: 'settings',
+  leaders: 'leaders', coins: 'shop', shop: 'shop', plans: 'plans', admin: 'admin' };
+function routeOf() {
+  if (sec === 'cal') return '#/calendar/' + view;
+  if (sec === 'tasks') return tView === 'goals' ? '#/goals' : tView === 'all' ? '#/tasks/all' : '#/tasks';
+  if (sec === 'fin') return '#/finance';
+  if (sec === 'profedit') return '#/profile/edit';
+  if (sec === 'settings') return '#/settings' + (stOpen && stPhone() ? '/' + stOpen : '');
+  if (sec === 'leaders') return '#/leaders' + (frScope === 'all' ? '/all' : '');
+  if (sec === 'shop') return cnTab === 'shop' ? '#/shop' : '#/coins';
+  if (sec === 'admin') return '#/admin' + (adm.tab && adm.tab !== 'sum' ? '/' + adm.tab : '');
+  if (sec === 'person') return pr && pr.nick ? '#/u/' + pr.nick : '#/home';
+  if (sec === 'friend') { const f = fr.list.find(x => x.uid === fr.cur); return f && f.nick ? '#/u/' + f.nick : fr.cur ? '#/friend/' + fr.cur : '#/profile'; }
+  return '#/' + sec;
+}
+// Адрес → что открыть: { s — раздел, v — вид календаря, t — вкладка задач, st — раздел настроек, scope, tab, nick, uid } или null
+function routeRead(h) {
+  const m = /^#\/([a-z]*)(?:\/([\w.@-]{1,40}))?\/?$/i.exec(h || ''); if (!m) return null;
+  const a = (m[1] || 'home').toLowerCase(), b = (m[2] || '').toLowerCase();
+  if (a === 'u') { const n = b.replace(/^@/, ''); return FR_NICK.test(n) ? { s: 'person', nick: n } : null; }
+  if (a === 'friend') return /^[0-9a-f-]{36}$/.test(b) ? { s: 'friend', uid: b } : null;
+  const s = ROUTE_SEC[a]; if (!s) return null;
+  const r = { s };
+  if (s === 'cal' && ['month', 'week', 'day', 'list'].includes(b)) r.v = b;
+  if (s === 'tasks') r.t = a === 'goals' ? 'goals' : b === 'all' ? 'all' : 'main';
+  if (s === 'profile' && b === 'edit') r.s = 'profedit';
+  if (s === 'settings' && ST_SEC.some(x => x[0] === b)) r.st = b;
+  if (s === 'leaders') r.scope = b === 'all' ? 'all' : 'friends';
+  if (s === 'shop') r.tab = a === 'shop' ? 'shop' : 'tasks';
+  if (s === 'admin' && ADM_KEY[b]) r.tab = b;
+  return r;
+}
+// Можно ли туда: раздел есть и включён; админка — только админу, тарифы — когда включены, друг — только свой
+const routeOk = r => !!r && !!SEC[r.s] && (r.s === 'person' || navOk(r.s)) && (r.s !== 'admin' || NAME_ADMIN) && (r.s !== 'plans' || plansOn())
+  && (r.s !== 'friend' || fr.list.some(x => x.uid === r.uid && x.state === 'ok'));
+const routeSub = r => { if (r.v) view = r.v; if (r.t) tView = r.t; if (r.scope) frScope = r.scope; if (r.s === 'shop') cnTab = r.tab; if (r.s === 'admin' && r.tab) adm.tab = r.tab; if (r.uid) fr.cur = r.uid; };
+// При запуске — до первой отрисовки (страница по нику и данные страниц — после неё, routeAfter)
+function routeSet(r) {
+  if (r.s === 'person') return;
+  routeSub(r);
+  if (r.s === 'settings') stOpen = r.st && stPhone() ? r.st : null;
+  sec = r.s; S.settings.sec = sec;
+  if (sec === 'habits' || sec === 'fin') miniAnchor = pd(secYM + '-01'); else syncMini();
+}
+function routeAfter(r) {
+  if (r.s === 'person') return openPerson(r.nick);
+  if (r.s === 'friend' || r.s === 'leaders') frLoad(true);
+  if (r.s === 'leaders' && frScope === 'all') frLoadAll(true);
+  if (r.s === 'shop') coinsLoad();
+  if (r.s === 'plans') planLoad();
+  if (r.s === 'admin') admLoad(adm.tab);
+  if (r.s === 'settings' && r.st && !stPhone()) stJump(r.st);
+}
+// Вписали адрес или нажали ссылку #/… — как переход кнопкой (прошлая страница уходит в историю «назад»)
+function routeGo(h) {
+  const r = routeRead(h);
+  if (!routeOk(r)) return routeSync();   // непонятный адрес или туда нельзя — остаёмся, в адресе — текущая страница
+  if (r.s === 'person') return openPerson(r.nick);
+  if (r.s === 'settings' && r.st) return stJump(r.st);
+  if (sheetOpen()) closeSheet();
+  routeSub(r);
+  if (r.s === 'settings') stOpen = null;
+  if (sec === r.s) { window.scrollTo(0, 0); render(); } else setSec(r.s);
+  if (r.s !== 'settings') routeAfter(r);
+}
+// Адрес текущей страницы — в строку браузера (render() и после шагов в истории); свою запись в истории помечаем
+function routeSync() {
+  const h = location.hash; if (routeOwn(h)) return;   // ссылку по старым правилам ещё не разобрали — не трогаем
+  const r = routeOf(); if (h === r && history.state) return;
+  try { history.replaceState(history.state || { pbase: 1 }, '', location.pathname + location.search + r); } catch (e) {}
+}
+// Safari может не присылать popstate на переход по ссылке #/… — тогда ловим hashchange (после popstate, если он был)
+addEventListener('hashchange', () => setTimeout(() => { const h = location.hash; if (routeIs(h) && !history.state && h !== routeOf()) routeGo(h); }, 0));
+
 // Месяц как строка «2026-10»
 const ymOf = k => k.slice(0, 7);
 const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };

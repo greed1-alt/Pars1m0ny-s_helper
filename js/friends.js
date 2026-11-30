@@ -750,8 +750,8 @@ async function frInvite() {
 }
 function frHash() {
   const u = /^#u=@?([a-z0-9_.]{3,24})$/i.exec(location.hash || '');   // страница человека по нику (openPerson)
-  if (u) { history.replaceState(null, '', location.pathname + location.search); return openPerson(u[1]); }
-  const c = frCode(location.hash); if (!c) return; history.replaceState(null, '', location.pathname + location.search); frOpenCode(c); }
+  if (u) { hashClear(); return openPerson(u[1]); }
+  const c = frCode(location.hash); if (!c) return; hashClear(); frOpenCode(c); }
 addEventListener('hashchange', frHash);
 function frOpenCode(c) { fr.code = c; frSave(); frInviteGo(); }
 async function frInviteGo() {

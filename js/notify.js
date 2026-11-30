@@ -129,11 +129,11 @@ function openDay(k) {
 const openSecFromPush = s => { if ((s === 'admfb' || s === 'admlog') && NAME_ADMIN) return admOpenTab(s === 'admfb' ? 'fb' : 'log');   // админу: новый отзыв, попытка без прав
    if ((s === 'home' || s === 'profile') && SEC[s]) { if (typeof closeSheet === 'function') closeSheet(); setSec(s); if (s === 'profile') frLoad(true); } };   // profile — пуш о заявке в друзья
 function checkDayHash() {
-  if (location.hash === '#ai') { history.replaceState(null, '', location.pathname + location.search); return aiNudgeOpen(); }   // помощник пишет сам — его сообщение в чате
+  if (location.hash === '#ai') { hashClear(); return aiNudgeOpen(); }   // помощник пишет сам — его сообщение в чате
   const mm = location.hash.match(/^#m=([0-9a-f-]{36})$/i);   // пуш о сообщении друга — его переписка (js/chat.js)
-  if (mm) { history.replaceState(null, '', location.pathname + location.search); return openMsgs(mm[1]); }
+  if (mm) { hashClear(); return openMsgs(mm[1]); }
   const m = location.hash.match(/^#(d|s)=([\w-]{1,20})$/); if (!m) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  hashClear();
   m[1] === 'd' ? openDay(m[2]) : openSecFromPush(m[2]);
 }
 addEventListener('hashchange', checkDayHash);
